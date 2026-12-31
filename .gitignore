@@ -23,3 +23,7 @@ Backend/mlruns/
 # OS/editor
 .DS_Store
 Thumbs.db
+.idea/
+
+# Local databases
+*.db
