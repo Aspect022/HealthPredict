@@ -7,11 +7,13 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      BACKEND_HOOK: ${{ secrets.RENDER_BACKEND_DEPLOY_HOOK }}
+      FRONTEND_HOOK: ${{ secrets.RENDER_FRONTEND_DEPLOY_HOOK }}
     steps:
-      - uses: actions/checkout@v4
       - name: Trigger backend deploy hook
-        if: ${{ secrets.RENDER_BACKEND_DEPLOY_HOOK != '' }}
-        run: curl -X POST "${{ secrets.RENDER_BACKEND_DEPLOY_HOOK }}"
+        if: env.BACKEND_HOOK != ''
+        run: curl -fsS -X POST "$BACKEND_HOOK"
       - name: Trigger frontend deploy hook
-        if: ${{ secrets.RENDER_FRONTEND_DEPLOY_HOOK != '' }}
-        run: curl -X POST "${{ secrets.RENDER_FRONTEND_DEPLOY_HOOK }}"
+        if: env.FRONTEND_HOOK != ''
+        run: curl -fsS -X POST "$FRONTEND_HOOK"
