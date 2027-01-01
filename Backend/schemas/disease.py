@@ -6,10 +6,10 @@ class DiabetesInput(BaseModel):
     age: float
     hypertension: int
     heart_disease: int
-    smoking_history: int
+    smoking_history: int = 0  # not used, see models/manifest.json
     bmi: float
     HbA1c_level: float
-    blood_glucose_level: int
+    blood_glucose_level: float
 
 class StrokeInput(BaseModel):
     gender: int
@@ -24,7 +24,7 @@ class StrokeInput(BaseModel):
     smoking_status: int
 
 class ParkinsonsInput(BaseModel):
-    age: int
+    age: float
     gender: int
     ethnicity: int
     education_level: int
@@ -58,7 +58,7 @@ class ParkinsonsInput(BaseModel):
     constipation: int
 
 class ThyroidInput(BaseModel):
-    age: int
+    age: float
     sex: int
     thyroxine: int
     queryonthyroxine: int
@@ -83,7 +83,7 @@ class ThyroidInput(BaseModel):
 class DepressionInput(BaseModel):
     gender: int
     age: float
-    city: int
+    city: int = 0  # not used, see models/manifest.json
     academic_pressure: float
     cgpa: float
     study_satisfaction: float
@@ -96,7 +96,7 @@ class DepressionInput(BaseModel):
     new_degree: int
 
 class HepatitisInput(BaseModel):
-    age: int
+    age: float
     sex: int
     alb: float
     che: float
@@ -109,21 +109,21 @@ class HepatitisInput(BaseModel):
     alp_log: float
 
 class HeartInput(BaseModel):
-    age: int
+    age: float
     gender: int
     chestpain: int
-    restingBP: int
-    serumcholesterol: int
+    restingBP: float
+    serumcholesterol: float
     fastingbloodsugar: int
     restingrelectro: int
-    maxheartrate: int
+    maxheartrate: float
     exerciseangia: int
     oldpeak: float
     slope: int
     noofmajorvessels: int
 
 class KidneyInput(BaseModel):
-    age: int
+    age: float
     blood_pressure: float
     specific_gravity: float
     albumin: int

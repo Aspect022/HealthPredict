@@ -1,30 +1,36 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
-from fastapi.responses import JSONResponse
 import fitz
-import google.generativeai as genai
-from config.settings import settings
+from fastapi import APIRouter, File, HTTPException, UploadFile
+
+from core.ai import AIUnavailable, ask
+from core.metrics import metrics
+from core.report import find_values
 
 pdf_router = APIRouter()
+MAX_BYTES = 10 * 1024 * 1024
+TASK = (
+    "Summarise this medical report for the person it is about, in under 180 words. Say what was tested, which values are "
+    "outside the range printed in the report, and what those values measure. Then write the line 'Questions for your doctor:' "
+    "and three short questions, one per line, each starting with a dash."
+)
 
-# Configure Gemini AI
-genai.configure(api_key=settings.gemini_api_key)
-model = genai.GenerativeModel(model_name=settings.gemini_model_name)
 
 @pdf_router.post("/analyze-pdf")
 async def analyze_pdf(file: UploadFile = File(...)):
+    """Reads a report in memory. Nothing is saved."""
+    metrics["pdf_analysis_requests_total"] += 1
+    data = await file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail="The file is larger than 10 MB")
     try:
-        pdf_bytes = await file.read()
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-        text = "".join(page.get_text() for page in doc)
-
-        prompt = (
-            "You are a medical expert AI. Analyze the following medical document in depth. "
-            "Extract diagnoses, medications, possible conditions, patient history, future risk factors, "
-            "suggested tests, and anything useful from a doctor's perspective.\n\n"
-            f"Medical Document:\n{text}"
-        )
-        response = model.generate_content(prompt)
-        return {"analysis": response.text}
-
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"detail": f"PDF analysis failed: {str(e)}"})
+        with fitz.open(stream=data, filetype="pdf") as document:
+            text = "\n".join(page.get_text() for page in document)
+    except Exception:
+        metrics["pdf_analysis_failures_total"] += 1
+        raise HTTPException(status_code=400, detail="This file could not be read as a PDF")
+    if not text.strip():
+        raise HTTPException(status_code=422, detail="This PDF has no text in it. It may be a scan or a photo")
+    try:
+        analysis = await ask(TASK, f"<report>\n{text[:20000]}\n</report>")
+    except AIUnavailable:
+        analysis = None
+    return {"values": find_values(text), "analysis": analysis}

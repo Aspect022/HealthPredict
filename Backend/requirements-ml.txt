@@ -1,0 +1,6 @@
+# Only for training: python -m ml.train_diabetes
+-r requirements.txt
+pandas
+mlflow
+dvc
+prefect

@@ -45,55 +45,17 @@ The backend serves as the core engine of HealthPredict, providing:
 
 ```
 Backend/
-├── api/                          # API route handlers
-│   ├── __init__.py              # Router exports
-│   ├── user_router.py           # User authentication endpoints
-│   ├── prediction_router.py     # Disease prediction endpoints
-│   └── pdf_router.py            # PDF analysis endpoints
-│
-├── config/                       # Configuration modules
-│   ├── __init__.py
-│   ├── database.py              # Database connection and session
-│   └── settings.py              # Application settings (env vars)
-│
-├── core/                         # Core business logic
-│   ├── __init__.py
-│   ├── config.py                # Core configuration
-│   └── predictor.py             # Disease prediction logic
-│
-├── models/                       # Machine Learning models
-│   ├── diabetes/
-│   │   └── model.pkl
-│   ├── Heart/
-│   │   └── model.pkl
-│   ├── Depression/
-│   │   └── model.pkl
-│   ├── Stroke/
-│   │   └── model.pkl
-│   ├── Parkinsons/
-│   │   └── model.pkl
-│   ├── Thyroid/
-│   │   └── model.pkl
-│   ├── Hepatits/                 # Note: typo in directory name
-│   │   └── model.pkl
-│   ├── Kidney/
-│   │   └── model.pkl
-│   └── user.py                  # User database model
-│
-├── schemas/                      # Pydantic schemas
-│   ├── __init__.py
-│   ├── user.py                  # User data schemas
-│   └── disease.py               # Disease input schemas
-│
-├── utils/                        # Utility functions
-│   ├── __init__.py
-│   ├── predict_utils.py         # ML prediction utilities
-│   └── security.py              # Password hashing utilities
-│
-├── main.py                       # Application entry point
-├── requirements.txt              # Python dependencies
-├── .env                         # Environment variables (not in git)
-└── README.md                    # This file
+├── main.py              # App, CORS and routes
+├── api/                 # Accounts, predictions and explanations, PDF reading
+├── config/              # Settings and the database connection
+├── core/
+│   ├── predictor.py     # Runs a model and works out the reasons
+│   ├── report.py        # Finds lab values in the text of a report
+│   └── ai.py            # The optional language model
+├── models/              # The eight models, and manifest.json with what every code means
+├── schemas/             # Input checks
+├── ml/                  # Training for diabetes (requirements-ml.txt)
+└── tests/
 ```
 
 ## 📦 Installation
@@ -132,16 +94,11 @@ Create a `.env` file in the Backend directory with the following variables:
 ```env
 # Database Configuration
 DATABASE_URL=sqlite:///./health_predict.db
-# For MySQL: mysql+pymysql://user:password@localhost/health_predict
+# For MySQL: mysql+mysqlconnector://user:password@localhost/health_predict
 
 # Google Gemini AI Configuration
 GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL_NAME=gemini-2.0-flash-exp
-
-# JWT Authentication (Optional for future implementation)
-SECRET_KEY=your_secret_key_here_use_strong_random_string
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
+GEMINI_MODEL_NAME=gemini-helium
 ```
 
 ### Database Setup
@@ -198,12 +155,13 @@ Root endpoint - API status check
 }
 ```
 
-#### GET `/health`
+#### GET `/health/ready`
 Health check endpoint
 ```json
 {
-  "status": "OK",
-  "message": "HealthPredict API is healthy"
+  "status": "ready",
+  "ai_configured": false,
+  "environment": "development"
 }
 ```
 
@@ -262,7 +220,6 @@ Predict diabetes risk
   "age": 45.0,
   "hypertension": 0,
   "heart_disease": 0,
-  "smoking_history": 2,
   "bmi": 27.5,
   "HbA1c_level": 5.7,
   "blood_glucose_level": 110
@@ -274,7 +231,13 @@ Predict diabetes risk
 {
   "disease": "diabetes",
   "prediction": 0,
-  "risk_status": "Low Risk"
+  "risk_status": "Lower risk",
+  "risk": 0.1383,
+  "reference_risk": 0.0,
+  "label": null,
+  "factors": [{ "field": "blood_glucose_level", "effect": 0.0611 }],
+  "model_version": "0.1.0",
+  "schema_version": "v2"
 }
 ```
 
@@ -307,7 +270,6 @@ Detect depression risk in students
 {
   "gender": 0,
   "age": 21.0,
-  "city": 1,
   "academic_pressure": 4.0,
   "cgpa": 3.2,
   "study_satisfaction": 3.0,
@@ -343,7 +305,7 @@ Predict stroke risk
 #### POST `/api/v1/predict/parkinsons`
 Predict Parkinson's disease risk
 
-**Request Body:** (58 features including age, gender, BMI, blood pressure, cholesterol levels, UPDRS scores, and symptoms)
+**Request Body:** (32 features including age, gender, BMI, blood pressure, cholesterol levels, UPDRS scores, and symptoms)
 
 #### POST `/api/v1/predict/thyroid`
 Predict thyroid disorder
@@ -370,6 +332,7 @@ Analyze medical documents using AI
 **Response (200 OK):**
 ```json
 {
+  "values": { "hba1c": 7.9 },
   "analysis": "Detailed AI-generated analysis of the medical document including diagnoses, medications, risk factors, and recommendations..."
 }
 ```
@@ -384,32 +347,14 @@ Analyze medical documents using AI
 | Heart Disease | `models/Heart/model.pkl` | 12 features | Cardiovascular risk assessment |
 | Depression | `models/Depression/model.pkl` | 13 features | Student depression detection |
 | Stroke | `models/Stroke/model.pkl` | 10 features | Stroke risk prediction |
-| Parkinson's | `models/Parkinsons/model.pkl` | 58 features | Comprehensive Parkinson's assessment |
+| Parkinson's | `models/Parkinsons/model.pkl` | 32 features | Comprehensive Parkinson's assessment |
 | Thyroid | `models/Thyroid/model.pkl` | 21 features | Thyroid disorder detection |
 | Hepatitis | `models/Hepatits/model.pkl` | 11 features | Hepatitis prediction *(Note: directory name is 'Hepatits')* |
 | Kidney Disease | `models/Kidney/model.pkl` | 24 features | Kidney disease detection |
 
-### Model Loading
+### What the numbers mean
 
-Models are loaded dynamically using the `load_model` function:
-
-```python
-def load_model(disease_name):
-    model_path = f"models/{disease_name}/model.pkl"
-    if not os.path.exists(model_path):
-        raise FileNotFoundError(f"No model found for {disease_name}")
-    model = joblib.load(model_path)
-    return model
-```
-
-### Prediction Flow
-
-1. **Input Validation**: Pydantic schemas validate incoming data
-2. **Model Loading**: Appropriate model is loaded from disk
-3. **Feature Extraction**: Input data is converted to feature array
-4. **Prediction**: Model makes binary prediction (0 or 1)
-5. **Risk Assessment**: Result is categorized as "Low Risk" or "High Risk"
-6. **Response**: JSON response with prediction and risk status
+`models/manifest.json` lists, for each model, the order of the inputs, what each code means, which class means ill, and a healthy reference person. `risk` is how strongly the model leans towards ill. It is not the chance of having the illness.
 
 ### Adding New Models
 
@@ -572,14 +517,12 @@ fastapi                    # Web framework
 sqlalchemy                 # ORM
 python-dotenv             # Environment variables
 pydantic[email]           # Data validation
-pydantic-settings         # Settings management
 pymupdf                   # PDF processing
-google-generativeai       # Gemini AI
-pickle-mixin              # Model serialization
+httpx                     # Calls the optional language model
 numpy                     # Numerical operations
 joblib                    # Model loading
 passlib                   # Password hashing
-scikit-learn              # ML inference
+scikit-learn, xgboost, lightgbm, catboost   # The models
 mysql-connector-python    # MySQL driver
 python-multipart          # File upload support
 uvicorn[standard]         # ASGI server

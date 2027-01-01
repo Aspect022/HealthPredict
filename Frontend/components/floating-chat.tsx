@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Card } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import type { Message } from "@/types/chat"
 
@@ -17,7 +18,7 @@ export function FloatingChat() {
     {
       id: "1",
       content:
-        "Hello! I'm your AI Health Assistant powered by Google Gemini. How can I help you with your health questions today?",
+        "Ask me what a test measures or what a word in your report means. I can’t diagnose, and I can be wrong.",
       role: "assistant",
     },
   ])
@@ -47,19 +48,7 @@ export function FloatingChat() {
     setIsLoading(true)
 
     try {
-      const response = await fetch("/api/ai-assistant", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ message: input }),
-      })
-
-      if (!response.ok) {
-        throw new Error("Failed to get response")
-      }
-
-      const data = await response.json()
+      const data = await api<{ message: string }>("/assistant", { message: input })
       const aiResponse: Message = {
         id: (Date.now() + 1).toString(),
         content: data.message,
@@ -71,7 +60,7 @@ export function FloatingChat() {
       console.error("Error getting AI response:", error)
       const errorMessage: Message = {
         id: Date.now().toString(),
-        content: "I'm sorry, I encountered an error. Please try again later.",
+        content: "I can’t answer right now. The checks still work without me.",
         role: "assistant",
       }
       setMessages((prev) => [...prev, errorMessage])
@@ -93,6 +82,7 @@ export function FloatingChat() {
               variant="ghost"
               size="icon"
               onClick={() => setIsOpen(false)}
+              aria-label="Close"
               className="h-8 w-8 text-primary-foreground"
             >
               <X className="h-4 w-4" />
@@ -105,7 +95,7 @@ export function FloatingChat() {
                 <div
                   key={message.id}
                   className={cn(
-                    "flex flex-col rounded-lg px-3 py-2 text-sm",
+                    "flex flex-col rounded-lg px-3 py-2 text-base",
                     message.role === "user"
                       ? "ml-auto bg-primary text-primary-foreground max-w-[80%]"
                       : "bg-muted max-w-[80%]",
@@ -126,7 +116,7 @@ export function FloatingChat() {
                 </div>
               ))}
               {isLoading && (
-                <div className="flex flex-col rounded-lg bg-muted px-3 py-2 text-sm max-w-[80%]">
+                <div className="flex flex-col rounded-lg bg-muted px-3 py-2 text-base max-w-[80%]">
                   <div className="flex items-center gap-2 text-xs font-medium">
                     <Bot className="h-3 w-3" /> Health Assistant
                   </div>
@@ -161,7 +151,7 @@ export function FloatingChat() {
           </form>
         </Card>
       ) : (
-        <Button onClick={() => setIsOpen(true)} className="h-14 w-14 rounded-full shadow-lg" size="icon">
+        <Button onClick={() => setIsOpen(true)} aria-label="Ask the health assistant" className="h-14 w-14 rounded-full shadow-lg" size="icon">
           <MessageSquare className="h-6 w-6" />
         </Button>
       )}

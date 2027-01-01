@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Navbar } from "@/components/navbar"
 
 export default function SignupPage() {
   const router = useRouter()
@@ -28,7 +27,7 @@ export default function SignupPage() {
     setError("")
 
     try {
-      const response = await fetch("http://localhost:8000/api/v1/signup", {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/v1/signup`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -39,7 +38,7 @@ export default function SignupPage() {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.message || "Signup failed")
+        throw new Error(data.detail || "Signup failed")
       }
 
       // Redirect to login page after successful signup
@@ -52,8 +51,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Navbar />
+    <div className="flex flex-1 flex-col">
       <div className="flex-1 flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1">

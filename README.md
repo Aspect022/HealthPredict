@@ -1,80 +1,70 @@
 # HealthPredict
 
-HealthPredict is a full-stack healthcare risk prediction platform with:
-- FastAPI backend for disease inference and PDF analysis.
-- Next.js frontend for patient-facing risk forms and AI summaries.
-- MLOps baseline (MLflow + DVC + Prefect) for reproducible training, tracking, and model promotion.
-- DevOps baseline for CI, containerization, and PaaS deployment hooks.
+Put in the numbers from a lab report. See which ones are unusual, what they point to, and what to ask your doctor
 
-## Supported disease predictions
-The current application includes prediction flows for:
-- Diabetes
-- Heart disease
-- Kidney disease
-- Hepatitis
-- Depression
-- Parkinson's disease
-- Stroke
-- Thyroid disease
+[![Watch the demo](docs/cover.webp)](https://github.com/Aspect022/HealthPredict/releases/tag/demo-video)
 
-## Repository layout
-- `Backend/`: FastAPI API, ML inference, training and pipeline code.
-- `Frontend/`: Next.js UI and API routes.
-- `.github/workflows/`: CI and deployment workflows.
+It is a student project and not a medical device. It compares a person with the people in one dataset per illness, so it can be wrong, and it never replaces a doctor.
 
-## Configuration
-Do not commit secrets. Use:
-- `Backend/.env.example`
-- `Frontend/.env.example`
+## What it does
 
-Copy each to local env files and set real values.
+- **Reads a lab report.** Upload a PDF and it finds up to 21 values, with plain rules and no language model. The file is not saved.
+- **Shows the usual range.** Every value sits on a bar next to the usual adult range.
+- **Runs eight checks:** diabetes, heart disease, kidney disease, underactive thyroid, hepatitis, stroke, Parkinson's disease, and depression in students.
+- **Says why.** Each answer lists the values that moved it, compared with a healthy person.
+- **Answers "what if?"** Change a value after the first answer, and the result updates.
+- **Explains in plain words,** with questions for the doctor. This part is optional and needs a Gemini key.
 
-## MLOps workflow (diabetes vertical slice)
-1. Add diabetes dataset to `Backend/ml/data/diabetes.csv`.
-2. Track dataset with DVC:
-   - `cd Backend`
-   - `dvc add ml/data/diabetes.csv`
-3. Train model with MLflow tracking:
-   - `python -m ml.train_diabetes`
-4. Evaluate trained model:
-   - `python -m ml.evaluate_diabetes --model-path models/diabetes/model.pkl`
-5. Register model in MLflow:
-   - `python -m ml.register_model --model-path models/diabetes/model.pkl --metrics-path ml/reports/diabetes_metrics.json`
-6. Run orchestration flow:
-   - `python -m ml.flows.train_register_flow`
+Results are kept only in the visitor's own browser.
 
-## Inference contract
-Prediction responses include:
-- `prediction`
-- `risk_status`
-- `probability` (if estimator supports `predict_proba`)
-- `model_version`
-- `schema_version`
+## Run it
 
-Model routing metadata lives in:
-- `Backend/models/manifest.json`
+You need Python 3.11 and Node 20.
 
-## Local development
-- Backend:
-  - `cd Backend`
-  - `pip install -r requirements.txt`
-  - `uvicorn main:app --reload`
-- Frontend:
-  - `cd Frontend`
-  - `npm install`
-  - `npm run dev`
+```bash
+cd Backend
+pip install -r requirements.txt
+uvicorn main:app --port 8000
+```
 
-## Containerized development
-Use Docker Compose at repo root:
-- `docker compose up --build`
+```bash
+cd Frontend
+npm ci
+npm run dev
+```
 
-## CI/CD
-- CI workflow: `.github/workflows/ci.yml`
-  - Backend compile check
-  - Frontend lint/build checks
-  - Secret/dependency scanning
-- Deploy workflow: `.github/workflows/deploy-paas.yml`
-  - Triggers Render-style deploy hooks via GitHub secrets.
+Open http://localhost:3000. Nothing has to be configured: accounts use a SQLite file, and the checks work without a key. For the written explanations, copy `Backend/.env.example` to `Backend/.env` and add `GEMINI_API_KEY`.
 
-## Operations runbook
-See `docs/ROLLBACK_RUNBOOK.md` for rollback and incident-response guidance.
+## How it works
+
+| Check | Model | Worth knowing |
+| --- | --- | --- |
+| Diabetes, heart disease | Gradient boosting (scikit-learn) | Diabetes leans on HbA1c, heart disease on the ST slope |
+| Stroke, depression | 5 nearest neighbours | Stroke leans on age |
+| Kidney disease | LightGBM | Trained on people already in care |
+| Hepatitis | XGBoost | Five classes, from healthy donor to cirrhosis |
+| Thyroid, Parkinson's | CatBoost | The thyroid model does not know an overactive thyroid |
+
+`Backend/models/manifest.json` records what every input code means, which class means ill, and a healthy reference person. The reasons come from `core/predictor.py`: it starts with the healthy person, changes one value at a time to yours in several orders, and averages each step (Shapley values).
+
+## What it can't do yet
+
+- There are no accuracy figures, because the test data wasn't kept. The charts in `Backend/images` are drawn from example scores by `generate_paper_graphs.py`. They don't measure these models.
+- The answers are often close to 0 or 1. That shows how strongly a model leans, and not a person's chance of being ill.
+- Only the diabetes model has training code here, and its dataset isn't included.
+
+## Test it
+
+```bash
+cd Backend
+pip install pytest
+python -m pytest -q
+```
+
+The tests check that each model calls a healthy person lower risk and an ill person higher risk, and that the reasons add up to the answer.
+
+## Layout
+
+- `Backend/`: FastAPI, the models and the tests. Training for diabetes is in `Backend/ml` and needs `requirements-ml.txt`
+- `Frontend/`: Next.js. `lib/checks.ts` describes the eight forms
+- `docs/`: roadmap and rollback notes

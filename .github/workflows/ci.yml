@@ -18,8 +18,8 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Validate backend imports
-        run: python -m compileall .
+      - name: Test all eight models and the API
+        run: pip install pytest && python -m pytest -q
 
   frontend:
     runs-on: ubuntu-latest

@@ -5,7 +5,8 @@ services:
     build:
       context: ./Backend
     env_file:
-      - ./Backend/.env
+      - path: ./Backend/.env
+        required: false
     ports:
       - "8000:8000"
     volumes:
@@ -15,7 +16,8 @@ services:
     build:
       context: ./Frontend
     env_file:
-      - ./Frontend/.env.local
+      - path: ./Frontend/.env.local
+        required: false
     ports:
       - "3000:3000"
     depends_on:

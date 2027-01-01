@@ -1,96 +1,38 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { ChevronLeft, LogOut, User } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { useAuth } from "@/context/auth-context"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 
-interface NavbarProps {
-  showBackButton?: boolean
-}
-
-export function Navbar({ showBackButton = false }: NavbarProps) {
-  const pathname = usePathname()
-  const isAuthPage = pathname === "/login" || pathname === "/signup"
-  const { isAuthenticated, user, logout } = useAuth()
-
-  const handleLogout = () => {
-    logout()
-    // If we're on a protected page, redirect to home
-    if (pathname !== "/") {
-      window.location.href = "/"
-    }
-  }
-
+export function Navbar() {
+  const { user, logout } = useAuth()
+  const link = "inline-flex min-h-11 items-center font-bold hover:text-primary"
   return (
-    <div className="container flex items-center justify-between py-4">
-      <div>
-        {showBackButton ? (
-          <Button variant="ghost" size="sm" asChild>
-            <Link href="/" className="flex items-center gap-1">
-              <ChevronLeft className="h-4 w-4" />
-              Back to Home
-            </Link>
-          </Button>
-        ) : (
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <span className="text-xl">HealthPredict</span>
+    <header className="border-b bg-card">
+      <nav className="container flex items-center justify-between gap-4 py-3">
+        <Link href="/" className="flex items-center gap-2.5 text-xl font-bold">
+          <span className="relative block h-2.5 w-9 rounded-full bg-usual" aria-hidden>
+            <span className="absolute left-[62%] top-1/2 h-5 w-2 -translate-y-1/2 rounded-full bg-primary" />
+          </span>
+          HealthPredict
+        </Link>
+        <div className="flex items-center gap-4 sm:gap-6">
+          <Link href="/profile" className={link}>
+            My results
           </Link>
-        )}
-      </div>
-      <div className="flex items-center gap-3">
-        <ThemeToggle />
-        {!showBackButton && !isAuthPage && (
-          <>
-            {isAuthenticated ? (
-              <div className="flex items-center gap-2">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Avatar className="h-9 w-9 cursor-pointer">
-                      <AvatarFallback className="bg-primary text-primary-foreground">
-                        {user?.username?.charAt(0).toUpperCase() || "U"}
-                      </AvatarFallback>
-                    </Avatar>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <Link href="/profile">
-                      <DropdownMenuItem className="cursor-pointer">
-                        <User className="mr-2 h-4 w-4" />
-                        Profile
-                      </DropdownMenuItem>
-                    </Link>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={handleLogout} className="cursor-pointer">
-                      <LogOut className="mr-2 h-4 w-4" />
-                      Logout
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            ) : (
-              <>
-                <Button variant="outline" size="sm" asChild>
-                  <Link href="/login">Login</Link>
-                </Button>
-                <Button size="sm" asChild>
-                  <Link href="/signup">Register</Link>
-                </Button>
-              </>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+          {user ? (
+            <button type="button" onClick={logout} className={link}>
+              Log out
+            </button>
+          ) : (
+            <Link href="/login" className={`${link} hidden sm:inline-flex`}>
+              Log in
+            </Link>
+          )}
+          <ThemeToggle />
+        </div>
+      </nav>
+    </header>
   )
 }
