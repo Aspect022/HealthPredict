@@ -2,7 +2,7 @@
 
 Put in the numbers from a lab report. See which ones are unusual, what they point to, and what to ask your doctor
 
-[![Watch the demo](docs/cover.webp)](https://github.com/Aspect022/HealthPredict/releases/tag/demo-video)
+[![Watch the demo](docs/cover.webp)](https://jayeshrl.vercel.app/projects?project=healthpredict)
 
 It is a student project and not a medical device. It compares a person with the people in one dataset per illness, so it can be wrong, and it never replaces a doctor.
 
